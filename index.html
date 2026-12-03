@@ -697,7 +697,7 @@
         <article class="stat">
           <span>剩余次数</span>
           <strong id="userRemaining">0 次</strong>
-          <small>每次 ¥0.33</small>
+          <small id="perUseLabel">每次 ¥0.33</small>
         </article>
         <article class="stat">
           <span>累计充值</span>
@@ -760,6 +760,34 @@
         <article class="stat"><span>累计总消费</span><strong id="adminTotalSpent">¥0.00</strong><small>全部模拟使用</small></article>
       </section>
 
+      <section class="panel" style="margin-bottom:18px">
+        <div class="main-head" style="margin-bottom:0">
+          <div>
+            <p class="eyebrow">收费设置</p>
+            <h2>计费与赠送标准</h2>
+          </div>
+          <span class="user-chip" id="pricingPreview">每次 ¥0.33</span>
+        </div>
+        <div class="stats" style="margin:18px 0 0">
+          <article class="stat">
+            <label for="settingCost"><span>单次收费（元）</span></label>
+            <div class="input-wrap" style="margin-top:10px">
+              <input id="settingCost" type="number" min="0" step="0.01" value="0.33">
+            </div>
+            <small style="margin-top:8px">设为 0 表示免费且不限次</small>
+          </article>
+          <article class="stat">
+            <label for="settingWelcome"><span>新用户赠送（元）</span></label>
+            <div class="input-wrap" style="margin-top:10px">
+              <input id="settingWelcome" type="number" min="0" step="0.01" value="1.00">
+            </div>
+            <small style="margin-top:8px">仅影响之后注册的新账号</small>
+          </article>
+        </div>
+        <div class="message" id="pricingMessage" role="status"></div>
+        <button class="primary-action" id="savePricing" type="button">保存收费标准</button>
+      </section>
+
       <section class="panel">
         <div class="main-head" style="margin-bottom:0">
           <div>
@@ -816,7 +844,7 @@
   <div class="modal-wrap" id="startModal">
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="startTitle">
       <h3 id="startTitle">确认开始模拟？</h3>
-      <p>本次将扣除 ¥0.33。余额不足时无法开始。</p>
+      <p id="startCostText">本次将扣除 ¥0.33。余额不足时无法开始。</p>
       <div class="modal-actions">
         <button class="cancel" type="button" data-close-modal="startModal">取消</button>
         <button class="confirm" id="startConfirm" type="button">确认扣除并开始</button>
@@ -893,11 +921,12 @@
   <script>
     const ACCOUNTS_KEY = "lovejoe_accounts_v2";
     const SESSION_KEY = "lovejoe_session_v2";
-    const WELCOME_FEN = 100;
-    const COST_FEN = 33;
+    const SETTINGS_KEY = "lovejoe_settings_v1";
+    const DEFAULT_SETTINGS = { costFen: 33, welcomeFen: 100 };
     const ADMIN_PASSWORD_HASH = "3a9c96086d4e53659dd80b76c31be7c41cc5da5ade008893e7a1eead59d5b564";
 
     let accounts = loadAccounts();
+    let appSettings = loadSettings();
     let currentAccountKey = localStorage.getItem(SESSION_KEY);
     let rechargeAccountKey = null;
     let amountAccountKey = null;
@@ -923,6 +952,22 @@
       localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
     }
 
+    function loadSettings() {
+      try {
+        const value = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+        return {
+          costFen: Number.isInteger(value?.costFen) && value.costFen >= 0 ? value.costFen : DEFAULT_SETTINGS.costFen,
+          welcomeFen: Number.isInteger(value?.welcomeFen) && value.welcomeFen >= 0 ? value.welcomeFen : DEFAULT_SETTINGS.welcomeFen
+        };
+      } catch {
+        return { ...DEFAULT_SETTINGS };
+      }
+    }
+
+    function saveSettings() {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(appSettings));
+    }
+
     function accountKey(username) {
       return username.trim().toLocaleLowerCase("zh-CN");
     }
@@ -944,6 +989,10 @@
 
     function money(fen) {
       return `¥${(fen / 100).toFixed(2)}`;
+    }
+
+    function remainingText(balanceFen) {
+      return appSettings.costFen === 0 ? "不限次" : `${Math.floor(balanceFen / appSettings.costFen)} 次`;
     }
 
     function dateText(value) {
@@ -980,7 +1029,7 @@
       $("#authHeading").textContent = login ? "登录账号" : "注册账号";
       $("#authSubtext").textContent = login
         ? "输入账号和密码，继续进入运动管理。"
-        : "注册后赠送 ¥1.00，可免费使用 3 次。";
+        : `注册后赠送 ${money(appSettings.welcomeFen)}，${appSettings.costFen === 0 ? "使用不限次" : `可免费使用 ${Math.floor(appSettings.welcomeFen / appSettings.costFen)} 次`}。`;
       $("#loginForm").hidden = !login;
       $("#registerForm").hidden = login;
       setMessage(authMessage);
@@ -1030,8 +1079,8 @@
         username,
         salt,
         passwordHash: await hashPassword(password, salt),
-        balanceFen: WELCOME_FEN,
-        totalRechargeFen: WELCOME_FEN,
+        balanceFen: appSettings.welcomeFen,
+        totalRechargeFen: appSettings.welcomeFen,
         totalSpentFen: 0,
         totalUses: 0,
         createdAt: now,
@@ -1039,7 +1088,7 @@
         ledger: [{
           id: createId(),
           type: "welcome",
-          amountFen: WELCOME_FEN,
+          amountFen: appSettings.welcomeFen,
           note: "新用户赠送",
           at: now
         }]
@@ -1085,13 +1134,16 @@
 
       $("#currentUserChip").textContent = account.username;
       $("#userBalance").textContent = money(account.balanceFen);
-      $("#userRemaining").textContent = `${Math.floor(account.balanceFen / COST_FEN)} 次`;
+      $("#userRemaining").textContent = remainingText(account.balanceFen);
+      $("#perUseLabel").textContent = appSettings.costFen === 0
+        ? "当前免费使用"
+        : `每次 ${money(appSettings.costFen)}`;
       $("#userRecharge").textContent = money(account.totalRechargeFen);
       $("#userSpent").textContent = money(account.totalSpentFen);
       $("#userUses").textContent = account.totalUses;
       $("#accountSummary").innerHTML = `
         <div class="ledger-row"><div><strong>登录账号</strong><small>当前设备已登录</small></div><b>${escapeHtml(account.username)}</b></div>
-        <div class="ledger-row"><div><strong>剩余余额</strong><small>每次使用扣除 ¥0.33</small></div><b>${money(account.balanceFen)}</b></div>
+        <div class="ledger-row"><div><strong>剩余余额</strong><small>${appSettings.costFen === 0 ? "当前为免费模式" : `每次使用扣除 ${money(appSettings.costFen)}`}</small></div><b>${money(account.balanceFen)}</b></div>
         <div class="ledger-row"><div><strong>注册时间</strong><small>账号创建时间</small></div><b>${dateText(account.createdAt)}</b></div>
       `;
       renderLedger(account);
@@ -1105,10 +1157,11 @@
       }
       container.innerHTML = account.ledger.slice(0, 20).map((item) => {
         const positive = item.amountFen > 0;
+        const negative = item.amountFen < 0;
         return `
           <div class="ledger-row">
             <div><strong>${escapeHtml(item.note || "余额变动")}</strong><small>${dateText(item.at)}</small></div>
-            <b class="${positive ? "amount-in" : "amount-out"}">${positive ? "+" : "-"}${money(Math.abs(item.amountFen))}</b>
+            <b class="${positive ? "amount-in" : negative ? "amount-out" : ""}">${positive ? "+" : negative ? "-" : ""}${money(Math.abs(item.amountFen))}</b>
           </div>
         `;
       }).join("");
@@ -1137,35 +1190,42 @@
     $("#startButton").addEventListener("click", () => {
       const account = accounts[currentAccountKey];
       if (!account) return;
-      if (account.balanceFen < COST_FEN) {
+      if (appSettings.costFen > 0 && account.balanceFen < appSettings.costFen) {
         setMessage($("#userActionMessage"), "余额不足，请先联系管理员充值。");
         return;
       }
       setMessage($("#userActionMessage"));
+      $("#startCostText").textContent = appSettings.costFen === 0
+        ? "当前为免费模式，本次使用不会扣费。"
+        : `本次将扣除 ${money(appSettings.costFen)}。余额不足时无法开始。`;
       $("#startModal").classList.add("open");
     });
 
     $("#startConfirm").addEventListener("click", () => {
       const account = accounts[currentAccountKey];
-      if (!account || account.balanceFen < COST_FEN) {
+      if (!account || (appSettings.costFen > 0 && account.balanceFen < appSettings.costFen)) {
         closeModal("startModal");
         renderUserPage();
         return;
       }
-      account.balanceFen -= COST_FEN;
-      account.totalSpentFen += COST_FEN;
+      account.balanceFen -= appSettings.costFen;
+      account.totalSpentFen += appSettings.costFen;
       account.totalUses += 1;
       account.ledger.unshift({
         id: createId(),
         type: "consume",
-        amountFen: -COST_FEN,
-        note: "启动位置模拟",
+        amountFen: -appSettings.costFen,
+        note: appSettings.costFen === 0 ? "免费启动位置模拟" : "启动位置模拟",
         at: new Date().toISOString()
       });
       saveAccounts();
       closeModal("startModal");
       renderUserPage();
-      setMessage($("#userActionMessage"), "已扣除 ¥0.33，本次模拟可以开始。", "success");
+      setMessage(
+        $("#userActionMessage"),
+        appSettings.costFen === 0 ? "免费模式，本次模拟可以开始。" : `已扣除 ${money(appSettings.costFen)}，本次模拟可以开始。`,
+        "success"
+      );
     });
 
     $("#adminEntry").addEventListener("click", () => {
@@ -1187,6 +1247,9 @@
       }
       adminMode = true;
       $("#adminPassword").value = "";
+      $("#settingCost").value = (appSettings.costFen / 100).toFixed(2);
+      $("#settingWelcome").value = (appSettings.welcomeFen / 100).toFixed(2);
+      setMessage($("#pricingMessage"));
       closeModal("adminLoginModal");
       showPage("admin");
     });
@@ -1224,6 +1287,9 @@
       $("#adminTotalBalance").textContent = money(totals.balance);
       $("#adminTotalRecharge").textContent = money(totals.recharge);
       $("#adminTotalSpent").textContent = money(totals.spent);
+      $("#pricingPreview").textContent = appSettings.costFen === 0
+        ? "当前免费模式"
+        : `每次 ${money(appSettings.costFen)}`;
 
       const entries = filteredAccounts();
       const tbody = $("#adminTable");
@@ -1238,7 +1304,7 @@
           <tr>
             <td><strong>${escapeHtml(account.username)}</strong></td>
             <td>${money(account.balanceFen)}</td>
-            <td>${Math.floor(account.balanceFen / COST_FEN)} 次</td>
+            <td>${remainingText(account.balanceFen)}</td>
             <td>${money(account.totalRechargeFen)}</td>
             <td>${money(account.totalSpentFen)}</td>
             <td>${dateText(account.createdAt)}</td>
@@ -1266,6 +1332,20 @@
     }
 
     $("#adminSearch").addEventListener("input", renderAdminPage);
+
+    $("#savePricing").addEventListener("click", () => {
+      const cost = Number($("#settingCost").value);
+      const welcome = Number($("#settingWelcome").value);
+      if (![cost, welcome].every((value) => Number.isFinite(value) && value >= 0)) {
+        setMessage($("#pricingMessage"), "收费和赠送金额必须为不低于 0 的数字。");
+        return;
+      }
+      appSettings.costFen = Math.round(cost * 100);
+      appSettings.welcomeFen = Math.round(welcome * 100);
+      saveSettings();
+      renderAdminPage();
+      setMessage($("#pricingMessage"), "收费标准已保存，用户端已同步更新。", "success");
+    });
 
     function openRecharge(key) {
       rechargeAccountKey = key;
@@ -1379,7 +1459,7 @@
         ...Object.values(accounts).map((account) => [
           account.username,
           (account.balanceFen / 100).toFixed(2),
-          String(Math.floor(account.balanceFen / COST_FEN)),
+          remainingText(account.balanceFen),
           (account.totalRechargeFen / 100).toFixed(2),
           (account.totalSpentFen / 100).toFixed(2),
           dateText(account.createdAt),
