@@ -676,6 +676,7 @@
     <aside class="sidebar">
       <div class="brand"><span class="logo">L</span><span>LoveJoe</span></div>
       <div class="sidebar-footer">
+        <button class="side-button" id="adminVerifyButton" type="button">管理员验证</button>
         <button class="side-button" id="logoutButton" type="button">退出登录</button>
       </div>
     </aside>
@@ -826,7 +827,7 @@
   <div class="modal-wrap" id="adminLoginModal">
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="adminLoginTitle">
       <h3 id="adminLoginTitle">管理员验证</h3>
-      <p>请输入管理员密码。验证通过后可查看全部账号和余额统计。</p>
+      <p>管理员通道需要先登录普通账号，再输入管理员密钥。验证通过后可查看全部账号和余额统计。</p>
       <div class="message" id="adminLoginMessage" role="status"></div>
       <div class="field">
         <label for="adminPassword">管理员密码</label>
@@ -1326,12 +1327,20 @@
       }
     });
 
-    $("#adminEntry").addEventListener("click", () => {
+    function openAdminVerification() {
+      if (!serverToken || !accounts[currentAccountKey]) {
+        switchAuthMode("login");
+        setMessage(authMessage, "请先登录或注册普通账号，再进入管理员通道。");
+        return;
+      }
       setMessage($("#adminLoginMessage"));
       $("#adminPassword").value = "";
       $("#adminLoginModal").classList.add("open");
       setTimeout(() => $("#adminPassword").focus(), 20);
-    });
+    }
+
+    $("#adminEntry").addEventListener("click", openAdminVerification);
+    $("#adminVerifyButton").addEventListener("click", openAdminVerification);
 
     $("#adminLoginConfirm").addEventListener("click", async () => {
       const password = $("#adminPassword").value;
@@ -1369,12 +1378,12 @@
       if (event.key === "Enter") $("#adminLoginConfirm").click();
     });
 
-    $("#adminLogout").addEventListener("click", () => {
+    $("#adminLogout").addEventListener("click", async () => {
       adminMode = false;
       adminToken = "";
       localStorage.removeItem(ADMIN_TOKEN_KEY);
       syncAndroidState();
-      showPage("auth");
+      await initializeApp();
     });
 
     function applyAdminData(result) {
