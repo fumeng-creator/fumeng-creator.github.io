@@ -364,7 +364,7 @@
 
     .content-grid {
       display: grid;
-      grid-template-columns: 1.15fr .85fr;
+      grid-template-columns: 1fr;
       gap: 18px;
     }
 
@@ -713,16 +713,6 @@
       </section>
 
       <section class="content-grid">
-        <article class="panel route-card">
-          <div>
-            <p class="eyebrow">当前预设路线</p>
-            <h2>bbu南操场</h2>
-            <p class="muted">标准 GPS · 两圈之间 · 自动运行</p>
-            <button class="primary-action" id="startButton" type="button">开始位置模拟</button>
-            <div class="message" id="userActionMessage" role="status"></div>
-          </div>
-          <div class="route-art" aria-hidden="true"><i></i><i></i><em class="route-dot"></em></div>
-        </article>
         <article class="panel">
           <p class="eyebrow">账户信息</p>
           <h2>账号与余额</h2>
@@ -751,7 +741,7 @@
           <p class="eyebrow">LOVEJOE 管理后台</p>
           <h1>账号统计</h1>
         </div>
-        <span class="user-chip">管理员模式</span>
+        <span class="user-chip" id="adminIdentityChip">管理员模式</span>
       </header>
 
       <section class="stats">
@@ -820,6 +810,13 @@
           </table>
         </div>
         <p class="admin-note">为保护用户隐私，密码只保存为不可逆的加盐哈希，管理员无法查看原密码；如用户忘记密码，可由管理员安全重置。</p>
+      </section>
+
+      <section class="panel" style="margin-top:18px">
+        <p class="eyebrow">资金流水</p>
+        <h2>消费与管理员操作</h2>
+        <p class="admin-note">用户消费显示为红色减号，充值、赠送和增加余额显示为绿色加号。</p>
+        <div class="ledger" id="adminLedger"></div>
       </section>
     </main>
   </section>
@@ -957,6 +954,8 @@
     let serverToken = localStorage.getItem(SERVER_TOKEN_KEY) || "";
     let adminToken = localStorage.getItem(ADMIN_TOKEN_KEY) || "";
     let currentDeviceHash = localStorage.getItem(DEVICE_HASH_KEY) || "";
+    let adminLedgerData = [];
+    let adminUsername = "";
     let rechargeAccountKey = null;
     let amountAccountKey = null;
     let resetAccountKey = null;
@@ -1288,45 +1287,6 @@
       }
     });
 
-    $("#startButton").addEventListener("click", () => {
-      const account = accounts[currentAccountKey];
-      if (!account) return;
-      if (appSettings.costFen > 0 && account.balanceFen < appSettings.costFen) {
-        setMessage($("#userActionMessage"), "余额不足，请先联系管理员充值。");
-        return;
-      }
-      setMessage($("#userActionMessage"));
-      $("#startCostText").textContent = appSettings.costFen === 0
-        ? "当前为免费模式，本次使用不会扣费。"
-        : `本次将扣除 ${money(appSettings.costFen)}。余额不足时无法开始。`;
-      $("#startModal").classList.add("open");
-    });
-
-    $("#startConfirm").addEventListener("click", async () => {
-      try {
-        const result = await rpc("lovejoe_consume", { p_token: serverToken });
-        closeModal("startModal");
-        if (!result.ok) {
-          setMessage($("#userActionMessage"), result.message || "无法开始本次模拟。");
-          return;
-        }
-        const account = accounts[currentAccountKey];
-        if (account && result.account) {
-          accounts[currentAccountKey] = { ...result.account, salt: "", passwordHash: "server" };
-          saveAccounts();
-        }
-        renderUserPage();
-        setMessage(
-          $("#userActionMessage"),
-          appSettings.costFen === 0 ? "免费模式，本次模拟可以开始。" : `已扣除 ${money(appSettings.costFen)}，本次模拟可以开始。`,
-          "success"
-        );
-      } catch (error) {
-        closeModal("startModal");
-        setMessage($("#userActionMessage"), `扣费校验失败：${error.message}`);
-      }
-    });
-
     function openAdminVerification() {
       if (!serverToken || !accounts[currentAccountKey]) {
         switchAuthMode("login");
@@ -1349,7 +1309,10 @@
         return;
       }
       try {
-        const loginResult = await rpc("lovejoe_admin_login", { p_password: password });
+        const loginResult = await rpc("lovejoe_admin_login", {
+          p_password: password,
+          p_account_token: serverToken
+        });
         if (!loginResult.ok) {
           setMessage($("#adminLoginMessage"), loginResult.message || "管理员密码不正确。");
           return;
@@ -1396,6 +1359,8 @@
         costFen: Number(result.settings?.costFen ?? appSettings.costFen),
         welcomeFen: Number(result.settings?.welcomeFen ?? appSettings.welcomeFen)
       };
+      adminLedgerData = Array.isArray(result.ledger) ? result.ledger : [];
+      adminUsername = result.adminUsername || "";
       localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(appSettings));
       syncAndroidState();
@@ -1435,6 +1400,8 @@
       $("#pricingPreview").textContent = appSettings.costFen === 0
         ? "当前免费模式"
         : `每次 ${money(appSettings.costFen)}`;
+      $("#adminIdentityChip").textContent = adminUsername ? `管理员：${adminUsername}` : "管理员模式";
+      renderAdminLedger();
 
       const entries = filteredAccounts();
       const tbody = $("#adminTable");
@@ -1462,6 +1429,7 @@
                 <button class="small-button" data-recharge="${escapeHtml(key)}">充值</button>
                 <button class="small-button" data-reset="${escapeHtml(key)}">重置密码</button>
                 <button class="small-button" data-unbind="${escapeHtml(key)}">解除设备</button>
+                <button class="small-button" data-delete="${escapeHtml(key)}">删除账号</button>
               </div>
             </td>
           </tr>
@@ -1479,6 +1447,41 @@
       tbody.querySelectorAll("[data-unbind]").forEach((button) => {
         button.addEventListener("click", () => unbindDevice(button.dataset.unbind));
       });
+      tbody.querySelectorAll("[data-delete]").forEach((button) => {
+        button.addEventListener("click", () => deleteAccount(button.dataset.delete));
+      });
+    }
+
+    function renderAdminLedger() {
+      const container = $("#adminLedger");
+      if (!adminLedgerData.length) {
+        container.innerHTML = '<div class="empty">暂无资金流水</div>';
+        return;
+      }
+
+      const labels = {
+        welcome: "新用户赠送",
+        consume: "用户消费",
+        recharge: "管理员充值",
+        adjustment: "管理员调整"
+      };
+
+      container.innerHTML = adminLedgerData.slice(0, 100).map((item) => {
+        const isConsume = item.type === "consume";
+        const positive = Number(item.amountFen) > 0;
+        const negative = Number(item.amountFen) < 0;
+        const displayClass = isConsume || negative ? "amount-out" : positive ? "amount-in" : "";
+        const sign = positive ? "+" : negative ? "-" : "";
+        return `
+          <div class="ledger-row">
+            <div>
+              <strong>${escapeHtml(item.username)} · ${escapeHtml(labels[item.type] || item.note || "资金变动")}</strong>
+              <small>${dateText(item.at)} · ${escapeHtml(item.note || "")}</small>
+            </div>
+            <b class="${displayClass}">${sign}${money(Math.abs(Number(item.amountFen) || 0))}</b>
+          </div>
+        `;
+      }).join("");
     }
 
     $("#adminSearch").addEventListener("input", renderAdminPage);
@@ -1639,6 +1642,29 @@
         await refreshAdminData();
       } catch (error) {
         alert(`解除绑定失败：${error.message}`);
+      }
+    }
+
+    async function deleteAccount(key) {
+      const account = accounts[key];
+      if (!account) return;
+      if (account.username === adminUsername) {
+        alert("不能删除当前管理员正在使用的账号。");
+        return;
+      }
+      if (!confirm(`确认永久删除账号“${account.username}”及其全部流水吗？此操作不可恢复。`)) return;
+      try {
+        const result = await rpc("lovejoe_admin_delete_account", {
+          p_token: adminToken,
+          p_username: account.username
+        });
+        if (!result.ok) {
+          alert(result.message || "删除账号失败。");
+          return;
+        }
+        await refreshAdminData();
+      } catch (error) {
+        alert(`删除账号失败：${error.message}`);
       }
     }
 
