@@ -364,7 +364,7 @@
 
     .content-grid {
       display: grid;
-      grid-template-columns: 1.15fr .85fr;
+      grid-template-columns: 1fr;
       gap: 18px;
     }
 
@@ -676,6 +676,8 @@
     <aside class="sidebar">
       <div class="brand"><span class="logo">L</span><span>LoveJoe</span></div>
       <div class="sidebar-footer">
+        <button class="side-button" id="level2VerifyButton" type="button">二级权限验证</button>
+        <button class="side-button" id="adminVerifyButton" type="button">管理员验证</button>
         <button class="side-button" id="logoutButton" type="button">退出登录</button>
       </div>
     </aside>
@@ -712,20 +714,44 @@
       </section>
 
       <section class="content-grid">
-        <article class="panel route-card">
-          <div>
-            <p class="eyebrow">当前预设路线</p>
-            <h2>bbu南操场</h2>
-            <p class="muted">标准 GPS · 两圈之间 · 自动运行</p>
-            <button class="primary-action" id="startButton" type="button">开始位置模拟</button>
-            <div class="message" id="userActionMessage" role="status"></div>
-          </div>
-          <div class="route-art" aria-hidden="true"><i></i><i></i><em class="route-dot"></em></div>
-        </article>
         <article class="panel">
           <p class="eyebrow">账户信息</p>
           <h2>账号与余额</h2>
           <div class="ledger" id="accountSummary"></div>
+        </article>
+      </section>
+
+      <section class="content-grid" id="level2Panel" hidden style="margin-top:18px">
+        <article class="panel">
+          <p class="eyebrow">资金转移</p>
+          <h2>转出余额</h2>
+          <div class="message" id="transferMessage" role="status"></div>
+          <div class="field">
+            <label for="transferUsername">收款账号</label>
+            <div class="input-wrap">
+              <input id="transferUsername" maxlength="24" placeholder="请输入对方账号">
+            </div>
+          </div>
+          <div class="field">
+            <label for="transferAmount">转账金额（元）</label>
+            <div class="input-wrap">
+              <input id="transferAmount" type="number" min="0.01" step="0.01" placeholder="0.00">
+            </div>
+          </div>
+          <button class="primary-action" id="transferButton" type="button">确认转账</button>
+        </article>
+        <article class="panel">
+          <p class="eyebrow">单价调整</p>
+          <h2>二级收费权限</h2>
+          <div class="message" id="level2PricingMessage" role="status"></div>
+          <div class="field">
+            <label for="level2Cost">单次收费（0～1 元）</label>
+            <div class="input-wrap">
+              <input id="level2Cost" type="number" min="0" max="1" step="0.01" value="0.33">
+            </div>
+          </div>
+          <button class="primary-action" id="level2SavePricing" type="button">保存单价</button>
+          <p class="admin-note">超过 1 元需联系一级管理员调整。</p>
         </article>
       </section>
 
@@ -750,7 +776,7 @@
           <p class="eyebrow">LOVEJOE 管理后台</p>
           <h1>账号统计</h1>
         </div>
-        <span class="user-chip">管理员模式</span>
+        <span class="user-chip" id="adminIdentityChip">管理员模式</span>
       </header>
 
       <section class="stats">
@@ -810,6 +836,8 @@
                 <th>总消费</th>
                 <th>注册时间</th>
                 <th>最近登录</th>
+                <th>绑定设备</th>
+                <th>二级权限</th>
                 <th>密码</th>
                 <th>操作</th>
               </tr>
@@ -819,13 +847,20 @@
         </div>
         <p class="admin-note">为保护用户隐私，密码只保存为不可逆的加盐哈希，管理员无法查看原密码；如用户忘记密码，可由管理员安全重置。</p>
       </section>
+
+      <section class="panel" style="margin-top:18px">
+        <p class="eyebrow">资金流水</p>
+        <h2>消费与管理员操作</h2>
+        <p class="admin-note">用户消费显示为红色减号，充值、赠送和增加余额显示为绿色加号。</p>
+        <div class="ledger" id="adminLedger"></div>
+      </section>
     </main>
   </section>
 
   <div class="modal-wrap" id="adminLoginModal">
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="adminLoginTitle">
       <h3 id="adminLoginTitle">管理员验证</h3>
-      <p>请输入管理员密码。验证通过后可查看全部账号和余额统计。</p>
+      <p>管理员通道需要先登录普通账号，再输入管理员密钥。验证通过后可查看全部账号和余额统计。</p>
       <div class="message" id="adminLoginMessage" role="status"></div>
       <div class="field">
         <label for="adminPassword">管理员密码</label>
@@ -837,6 +872,25 @@
       <div class="modal-actions">
         <button class="cancel" type="button" data-close-modal="adminLoginModal">取消</button>
         <button class="confirm" id="adminLoginConfirm" type="button">验证并进入</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-wrap" id="level2LoginModal">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="level2LoginTitle">
+      <h3 id="level2LoginTitle">二级权限验证</h3>
+      <p>请输入一级管理员提供的 8 位二级授权码。</p>
+      <div class="message" id="level2LoginMessage" role="status"></div>
+      <div class="field">
+        <label for="level2Code">二级授权码</label>
+        <div class="input-wrap">
+          <input id="level2Code" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="请输入 8 位授权码">
+          <button class="show-password" type="button" data-toggle-password="level2Code">显示</button>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="cancel" type="button" data-close-modal="level2LoginModal">取消</button>
+        <button class="confirm" id="level2LoginConfirm" type="button">验证并开启</button>
       </div>
     </section>
   </div>
@@ -919,15 +973,47 @@
   </div>
 
   <script>
+    (function restoreAndroidState() {
+      try {
+        if (!window.LoveJoeAndroid || !window.LoveJoeAndroid.loadState) return;
+        const raw = window.LoveJoeAndroid.loadState();
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (saved.accountsJson) localStorage.setItem("lovejoe_accounts_v2", saved.accountsJson);
+        if (saved.settingsJson) localStorage.setItem("lovejoe_settings_v1", saved.settingsJson);
+        if (saved.sessionKey) localStorage.setItem("lovejoe_session_v2", saved.sessionKey);
+        else localStorage.removeItem("lovejoe_session_v2");
+        if (saved.serverToken) localStorage.setItem("lovejoe_server_token", saved.serverToken);
+        else localStorage.removeItem("lovejoe_server_token");
+        if (saved.adminToken) localStorage.setItem("lovejoe_admin_token", saved.adminToken);
+        else localStorage.removeItem("lovejoe_admin_token");
+        if (saved.deviceHash) localStorage.setItem("lovejoe_device_hash", saved.deviceHash);
+        if (saved.permissionLevel) localStorage.setItem("lovejoe_permission_level", String(saved.permissionLevel));
+      } catch (error) {
+        console.warn("读取安卓本地账号数据失败", error);
+      }
+    })();
+
     const ACCOUNTS_KEY = "lovejoe_accounts_v2";
     const SESSION_KEY = "lovejoe_session_v2";
     const SETTINGS_KEY = "lovejoe_settings_v1";
+    const SERVER_TOKEN_KEY = "lovejoe_server_token";
+    const ADMIN_TOKEN_KEY = "lovejoe_admin_token";
+    const DEVICE_HASH_KEY = "lovejoe_device_hash";
+    const PERMISSION_LEVEL_KEY = "lovejoe_permission_level";
+    const SUPABASE_URL = "https://hdctvjejtiehonsjkjby.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Mc7SmiKQHGNhNGCFwT7dVA__uj7hA96";
     const DEFAULT_SETTINGS = { costFen: 33, welcomeFen: 100 };
-    const ADMIN_PASSWORD_HASH = "3a9c96086d4e53659dd80b76c31be7c41cc5da5ade008893e7a1eead59d5b564";
 
     let accounts = loadAccounts();
     let appSettings = loadSettings();
     let currentAccountKey = localStorage.getItem(SESSION_KEY);
+    let serverToken = localStorage.getItem(SERVER_TOKEN_KEY) || "";
+    let adminToken = localStorage.getItem(ADMIN_TOKEN_KEY) || "";
+    let currentDeviceHash = localStorage.getItem(DEVICE_HASH_KEY) || "";
+    let adminLedgerData = [];
+    let adminUsername = "";
+    let permissionLevel = Number(localStorage.getItem(PERMISSION_LEVEL_KEY) || 1);
     let rechargeAccountKey = null;
     let amountAccountKey = null;
     let resetAccountKey = null;
@@ -938,6 +1024,25 @@
     const userPage = $("#userPage");
     const adminPage = $("#adminPage");
     const authMessage = $("#authMessage");
+
+    function syncAndroidState() {
+      try {
+        if (!window.LoveJoeAndroid || !window.LoveJoeAndroid.saveState) return;
+        const account = currentAccountKey ? accounts[currentAccountKey] : null;
+        window.LoveJoeAndroid.saveState(JSON.stringify({
+          accountsJson: localStorage.getItem(ACCOUNTS_KEY) || "{}",
+          settingsJson: localStorage.getItem(SETTINGS_KEY) || JSON.stringify(DEFAULT_SETTINGS),
+          accountJson: account ? JSON.stringify(account) : "",
+          sessionKey: localStorage.getItem(SESSION_KEY) || "",
+          serverToken,
+          adminToken,
+          deviceHash: currentDeviceHash,
+          permissionLevel
+        }));
+      } catch (error) {
+        console.warn("同步安卓本地账号数据失败", error);
+      }
+    }
 
     function loadAccounts() {
       try {
@@ -950,6 +1055,7 @@
 
     function saveAccounts() {
       localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+      syncAndroidState();
     }
 
     function loadSettings() {
@@ -966,6 +1072,66 @@
 
     function saveSettings() {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(appSettings));
+      syncAndroidState();
+    }
+
+    async function rpc(name, payload) {
+      const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+        method: "POST",
+        headers: {
+          "apikey": SUPABASE_PUBLISHABLE_KEY,
+          "Authorization": `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) {
+        throw new Error(`服务器请求失败（${response.status}）`);
+      }
+      return response.json();
+    }
+
+    async function getDeviceHash() {
+      try {
+        if (window.LoveJoeAndroid && window.LoveJoeAndroid.getDeviceHash) {
+          const nativeHash = window.LoveJoeAndroid.getDeviceHash();
+          if (nativeHash) return nativeHash;
+        }
+      } catch {}
+
+      let browserDevice = localStorage.getItem("lovejoe_browser_device");
+      if (!browserDevice) {
+        browserDevice = crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        localStorage.setItem("lovejoe_browser_device", browserDevice);
+      }
+      return hashPassword(`browser-device:${browserDevice}`, "lovejoe-device-v1");
+    }
+
+    function applyServerSession(result) {
+      if (!result?.ok || !result.account) return false;
+      const account = result.account;
+      const key = accountKey(account.username);
+      accounts = {
+        [key]: {
+          ...account,
+          salt: "",
+          passwordHash: "server"
+        }
+      };
+      currentAccountKey = key;
+      appSettings = {
+        costFen: Number(result.settings?.costFen ?? DEFAULT_SETTINGS.costFen),
+        welcomeFen: Number(result.settings?.welcomeFen ?? DEFAULT_SETTINGS.welcomeFen)
+      };
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(appSettings));
+      localStorage.setItem(SESSION_KEY, key);
+      permissionLevel = Number(result.permissionLevel || 1);
+      localStorage.setItem(PERMISSION_LEVEL_KEY, String(permissionLevel));
+      syncAndroidState();
+      return true;
     }
 
     function accountKey(username) {
@@ -1066,62 +1232,50 @@
         return;
       }
 
-      const key = accountKey(username);
-      if (accounts[key]) {
-        setMessage(authMessage, "该账号已经注册，请直接登录。");
-        return;
+      try {
+        if (!currentDeviceHash) currentDeviceHash = await getDeviceHash();
+        const result = await rpc("lovejoe_register", {
+          p_username: username,
+          p_password: password,
+          p_device_hash: currentDeviceHash
+        });
+        if (!result.ok) {
+          setMessage(authMessage, result.message || "注册失败，请稍后重试。");
+          return;
+        }
+        serverToken = result.token;
+        localStorage.setItem(SERVER_TOKEN_KEY, serverToken);
+        applyServerSession(result);
+        $("#registerForm").reset();
+        showPage("user");
+      } catch (error) {
+        setMessage(authMessage, `注册失败：${error.message}`);
       }
-
-      const salt = createSalt();
-      const now = new Date().toISOString();
-      accounts[key] = {
-        id: createId(),
-        username,
-        salt,
-        passwordHash: await hashPassword(password, salt),
-        balanceFen: appSettings.welcomeFen,
-        totalRechargeFen: appSettings.welcomeFen,
-        totalSpentFen: 0,
-        totalUses: 0,
-        createdAt: now,
-        lastLoginAt: now,
-        ledger: [{
-          id: createId(),
-          type: "welcome",
-          amountFen: appSettings.welcomeFen,
-          note: "新用户赠送",
-          at: now
-        }]
-      };
-      saveAccounts();
-      currentAccountKey = key;
-      localStorage.setItem(SESSION_KEY, key);
-      $("#registerForm").reset();
-      showPage("user");
     });
 
     $("#loginForm").addEventListener("submit", async (event) => {
       event.preventDefault();
       const username = $("#loginUsername").value.trim();
       const password = $("#loginPassword").value;
-      const key = accountKey(username);
-      const account = accounts[key];
-
-      if (!account) {
-        setMessage(authMessage, "账号不存在，请先注册。");
-        return;
+      try {
+        if (!currentDeviceHash) currentDeviceHash = await getDeviceHash();
+        const result = await rpc("lovejoe_login", {
+          p_username: username,
+          p_password: password,
+          p_device_hash: currentDeviceHash
+        });
+        if (!result.ok) {
+          setMessage(authMessage, result.message || "登录失败，请稍后重试。");
+          return;
+        }
+        serverToken = result.token;
+        localStorage.setItem(SERVER_TOKEN_KEY, serverToken);
+        applyServerSession(result);
+        $("#loginForm").reset();
+        showPage("user");
+      } catch (error) {
+        setMessage(authMessage, `登录失败：${error.message}`);
       }
-      if (await hashPassword(password, account.salt) !== account.passwordHash) {
-        setMessage(authMessage, "密码不正确，请重新输入。");
-        return;
-      }
-
-      account.lastLoginAt = new Date().toISOString();
-      saveAccounts();
-      currentAccountKey = key;
-      localStorage.setItem(SESSION_KEY, key);
-      $("#loginForm").reset();
-      showPage("user");
     });
 
     function renderUserPage() {
@@ -1132,7 +1286,12 @@
         return;
       }
 
-      $("#currentUserChip").textContent = account.username;
+      $("#currentUserChip").textContent = permissionLevel >= 2
+        ? `${account.username} · 二级权限`
+        : account.username;
+      $("#level2Panel").hidden = permissionLevel < 2;
+      $("#level2VerifyButton").hidden = permissionLevel >= 2;
+      $("#level2Cost").value = (appSettings.costFen / 100).toFixed(2);
       $("#userBalance").textContent = money(account.balanceFen);
       $("#userRemaining").textContent = remainingText(account.balanceFen);
       $("#perUseLabel").textContent = appSettings.costFen === 0
@@ -1181,58 +1340,126 @@
       });
     });
 
-    $("#logoutButton").addEventListener("click", () => {
+    $("#logoutButton").addEventListener("click", async () => {
+      const token = serverToken;
       localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(SERVER_TOKEN_KEY);
+      localStorage.removeItem(PERMISSION_LEVEL_KEY);
       currentAccountKey = null;
+      serverToken = "";
+      permissionLevel = 1;
+      syncAndroidState();
       showPage("auth");
+      if (token) {
+        try { await rpc("lovejoe_logout", { p_token: token }); } catch {}
+      }
     });
 
-    $("#startButton").addEventListener("click", () => {
-      const account = accounts[currentAccountKey];
-      if (!account) return;
-      if (appSettings.costFen > 0 && account.balanceFen < appSettings.costFen) {
-        setMessage($("#userActionMessage"), "余额不足，请先联系管理员充值。");
+    function openAdminVerification() {
+      if (!serverToken || !accounts[currentAccountKey]) {
+        switchAuthMode("login");
+        setMessage(authMessage, "请先登录或注册普通账号，再进入管理员通道。");
         return;
       }
-      setMessage($("#userActionMessage"));
-      $("#startCostText").textContent = appSettings.costFen === 0
-        ? "当前为免费模式，本次使用不会扣费。"
-        : `本次将扣除 ${money(appSettings.costFen)}。余额不足时无法开始。`;
-      $("#startModal").classList.add("open");
-    });
-
-    $("#startConfirm").addEventListener("click", () => {
-      const account = accounts[currentAccountKey];
-      if (!account || (appSettings.costFen > 0 && account.balanceFen < appSettings.costFen)) {
-        closeModal("startModal");
-        renderUserPage();
-        return;
-      }
-      account.balanceFen -= appSettings.costFen;
-      account.totalSpentFen += appSettings.costFen;
-      account.totalUses += 1;
-      account.ledger.unshift({
-        id: createId(),
-        type: "consume",
-        amountFen: -appSettings.costFen,
-        note: appSettings.costFen === 0 ? "免费启动位置模拟" : "启动位置模拟",
-        at: new Date().toISOString()
-      });
-      saveAccounts();
-      closeModal("startModal");
-      renderUserPage();
-      setMessage(
-        $("#userActionMessage"),
-        appSettings.costFen === 0 ? "免费模式，本次模拟可以开始。" : `已扣除 ${money(appSettings.costFen)}，本次模拟可以开始。`,
-        "success"
-      );
-    });
-
-    $("#adminEntry").addEventListener("click", () => {
       setMessage($("#adminLoginMessage"));
       $("#adminPassword").value = "";
       $("#adminLoginModal").classList.add("open");
       setTimeout(() => $("#adminPassword").focus(), 20);
+    }
+
+    $("#adminEntry").addEventListener("click", openAdminVerification);
+    $("#adminVerifyButton").addEventListener("click", openAdminVerification);
+
+    $("#level2VerifyButton").addEventListener("click", () => {
+      setMessage($("#level2LoginMessage"));
+      $("#level2Code").value = "";
+      $("#level2LoginModal").classList.add("open");
+      setTimeout(() => $("#level2Code").focus(), 20);
+    });
+
+    $("#level2LoginConfirm").addEventListener("click", async () => {
+      const code = $("#level2Code").value.trim();
+      if (!/^\d{8}$/.test(code)) {
+        setMessage($("#level2LoginMessage"), "请输入 8 位数字授权码。");
+        return;
+      }
+      try {
+        const result = await rpc("lovejoe_level2_upgrade", {
+          p_token: serverToken,
+          p_level2_code: code
+        });
+        if (!result.ok) {
+          setMessage($("#level2LoginMessage"), result.message || "二级权限验证失败。");
+          return;
+        }
+        permissionLevel = 2;
+        localStorage.setItem(PERMISSION_LEVEL_KEY, "2");
+        applyServerSession(result);
+        closeModal("level2LoginModal");
+        showPage("user");
+      } catch (error) {
+        setMessage($("#level2LoginMessage"), `验证失败：${error.message}`);
+      }
+    });
+
+    $("#transferButton").addEventListener("click", async () => {
+      const recipient = $("#transferUsername").value.trim();
+      const amount = Number($("#transferAmount").value);
+      if (!recipient || !Number.isFinite(amount) || amount <= 0) {
+        setMessage($("#transferMessage"), "请输入有效的收款账号和转账金额。");
+        return;
+      }
+      try {
+        const result = await rpc("lovejoe_transfer", {
+          p_token: serverToken,
+          p_to_username: recipient,
+          p_amount_fen: Math.round(amount * 100)
+        });
+        if (!result.ok) {
+          setMessage($("#transferMessage"), result.message || "转账失败。");
+          return;
+        }
+        accounts[currentAccountKey] = { ...result.account, salt: "", passwordHash: "server" };
+        saveAccounts();
+        $("#transferUsername").value = "";
+        $("#transferAmount").value = "";
+        renderUserPage();
+        setMessage($("#transferMessage"), "转账成功。", "success");
+      } catch (error) {
+        setMessage($("#transferMessage"), `转账失败：${error.message}`);
+      }
+    });
+
+    $("#level2SavePricing").addEventListener("click", async () => {
+      const cost = Number($("#level2Cost").value);
+      if (!Number.isFinite(cost) || cost < 0) {
+        setMessage($("#level2PricingMessage"), "请输入不低于 0 的单价。");
+        return;
+      }
+      if (cost > 1) {
+        setMessage($("#level2PricingMessage"), "请在蝙蝠APP，向管理员申请。");
+        return;
+      }
+      try {
+        const result = await rpc("lovejoe_level2_set_pricing", {
+          p_token: serverToken,
+          p_cost_fen: Math.round(cost * 100)
+        });
+        if (!result.ok) {
+          setMessage($("#level2PricingMessage"), result.message || "单价设置失败。");
+          return;
+        }
+        appSettings = {
+          ...appSettings,
+          costFen: Number(result.settings.costFen),
+          welcomeFen: Number(result.settings.welcomeFen)
+        };
+        saveSettings();
+        renderUserPage();
+        setMessage($("#level2PricingMessage"), "单价已保存。", "success");
+      } catch (error) {
+        setMessage($("#level2PricingMessage"), `单价设置失败：${error.message}`);
+      }
     });
 
     $("#adminLoginConfirm").addEventListener("click", async () => {
@@ -1241,27 +1468,70 @@
         setMessage($("#adminLoginMessage"), "请输入管理员密码。");
         return;
       }
-      if (await hashPassword(password, "lovejoe-admin-v1") !== ADMIN_PASSWORD_HASH) {
-        setMessage($("#adminLoginMessage"), "管理员密码不正确。");
-        return;
+      try {
+        const loginResult = await rpc("lovejoe_admin_login", {
+          p_password: password,
+          p_account_token: serverToken
+        });
+        if (!loginResult.ok) {
+          setMessage($("#adminLoginMessage"), loginResult.message || "管理员密码不正确。");
+          return;
+        }
+        const listResult = await rpc("lovejoe_admin_list", { p_token: loginResult.token });
+        if (!listResult.ok) {
+          setMessage($("#adminLoginMessage"), listResult.message || "读取账号列表失败。");
+          return;
+        }
+        adminToken = loginResult.token;
+        localStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
+        applyAdminData(listResult);
+        adminMode = true;
+        $("#adminPassword").value = "";
+        $("#settingCost").value = (appSettings.costFen / 100).toFixed(2);
+        $("#settingWelcome").value = (appSettings.welcomeFen / 100).toFixed(2);
+        setMessage($("#pricingMessage"));
+        closeModal("adminLoginModal");
+        showPage("admin");
+      } catch (error) {
+        setMessage($("#adminLoginMessage"), `管理员验证失败：${error.message}`);
       }
-      adminMode = true;
-      $("#adminPassword").value = "";
-      $("#settingCost").value = (appSettings.costFen / 100).toFixed(2);
-      $("#settingWelcome").value = (appSettings.welcomeFen / 100).toFixed(2);
-      setMessage($("#pricingMessage"));
-      closeModal("adminLoginModal");
-      showPage("admin");
     });
 
     $("#adminPassword").addEventListener("keydown", (event) => {
       if (event.key === "Enter") $("#adminLoginConfirm").click();
     });
 
-    $("#adminLogout").addEventListener("click", () => {
+    $("#adminLogout").addEventListener("click", async () => {
       adminMode = false;
-      showPage("auth");
+      adminToken = "";
+      localStorage.removeItem(ADMIN_TOKEN_KEY);
+      syncAndroidState();
+      await initializeApp();
     });
+
+    function applyAdminData(result) {
+      accounts = {};
+      (result.accounts || []).forEach((account) => {
+        const key = accountKey(account.username);
+        accounts[key] = { ...account, salt: "", passwordHash: "server" };
+      });
+      appSettings = {
+        costFen: Number(result.settings?.costFen ?? appSettings.costFen),
+        welcomeFen: Number(result.settings?.welcomeFen ?? appSettings.welcomeFen)
+      };
+      adminLedgerData = Array.isArray(result.ledger) ? result.ledger : [];
+      adminUsername = result.adminUsername || "";
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(appSettings));
+      syncAndroidState();
+    }
+
+    async function refreshAdminData() {
+      const result = await rpc("lovejoe_admin_list", { p_token: adminToken });
+      if (!result.ok) throw new Error(result.message || "读取账号列表失败。");
+      applyAdminData(result);
+      renderAdminPage();
+    }
 
     function filteredAccounts() {
       const query = $("#adminSearch")?.value.trim().toLocaleLowerCase("zh-CN") || "";
@@ -1290,11 +1560,13 @@
       $("#pricingPreview").textContent = appSettings.costFen === 0
         ? "当前免费模式"
         : `每次 ${money(appSettings.costFen)}`;
+      $("#adminIdentityChip").textContent = adminUsername ? `管理员：${adminUsername}` : "管理员模式";
+      renderAdminLedger();
 
       const entries = filteredAccounts();
       const tbody = $("#adminTable");
       if (!entries.length) {
-        tbody.innerHTML = '<tr><td colspan="9" class="empty">暂无账号</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="11" class="empty">暂无账号</td></tr>';
         return;
       }
 
@@ -1309,12 +1581,20 @@
             <td>${money(account.totalSpentFen)}</td>
             <td>${dateText(account.createdAt)}</td>
             <td>${dateText(account.lastLoginAt)}</td>
+            <td>${account.deviceCount || 0}</td>
+            <td>
+              <strong>${escapeHtml(account.level2Code || "")}</strong>
+              <small>${account.level2Enabled ? "已开通" : "未开通"}</small>
+            </td>
             <td>已加密</td>
             <td>
               <div class="row-actions">
                 <button class="small-button" data-amount="${escapeHtml(key)}">改金额</button>
                 <button class="small-button" data-recharge="${escapeHtml(key)}">充值</button>
                 <button class="small-button" data-reset="${escapeHtml(key)}">重置密码</button>
+                <button class="small-button" data-unbind="${escapeHtml(key)}">解除设备</button>
+                <button class="small-button" data-level2="${escapeHtml(key)}">${account.level2Enabled ? "冻结二级" : "开通二级"}</button>
+                <button class="small-button" data-delete="${escapeHtml(key)}">删除账号</button>
               </div>
             </td>
           </tr>
@@ -1329,22 +1609,75 @@
       tbody.querySelectorAll("[data-reset]").forEach((button) => {
         button.addEventListener("click", () => openReset(button.dataset.reset));
       });
+      tbody.querySelectorAll("[data-unbind]").forEach((button) => {
+        button.addEventListener("click", () => unbindDevice(button.dataset.unbind));
+      });
+      tbody.querySelectorAll("[data-level2]").forEach((button) => {
+        button.addEventListener("click", () => toggleLevel2(button.dataset.level2));
+      });
+      tbody.querySelectorAll("[data-delete]").forEach((button) => {
+        button.addEventListener("click", () => deleteAccount(button.dataset.delete));
+      });
+    }
+
+    function renderAdminLedger() {
+      const container = $("#adminLedger");
+      if (!adminLedgerData.length) {
+        container.innerHTML = '<div class="empty">暂无资金流水</div>';
+        return;
+      }
+
+      const labels = {
+        welcome: "新用户赠送",
+        consume: "用户消费",
+        recharge: "管理员充值",
+        adjustment: "管理员调整",
+        transfer_out: "用户转出",
+        transfer_in: "用户转入"
+      };
+
+      container.innerHTML = adminLedgerData.slice(0, 100).map((item) => {
+        const isConsume = item.type === "consume";
+        const positive = Number(item.amountFen) > 0;
+        const negative = Number(item.amountFen) < 0;
+        const displayClass = isConsume || negative ? "amount-out" : positive ? "amount-in" : "";
+        const sign = positive ? "+" : negative ? "-" : "";
+        return `
+          <div class="ledger-row">
+            <div>
+              <strong>${escapeHtml(item.username)} · ${escapeHtml(labels[item.type] || item.note || "资金变动")}</strong>
+              <small>${dateText(item.at)} · ${escapeHtml(item.note || "")}</small>
+            </div>
+            <b class="${displayClass}">${sign}${money(Math.abs(Number(item.amountFen) || 0))}</b>
+          </div>
+        `;
+      }).join("");
     }
 
     $("#adminSearch").addEventListener("input", renderAdminPage);
 
-    $("#savePricing").addEventListener("click", () => {
+    $("#savePricing").addEventListener("click", async () => {
       const cost = Number($("#settingCost").value);
       const welcome = Number($("#settingWelcome").value);
       if (![cost, welcome].every((value) => Number.isFinite(value) && value >= 0)) {
         setMessage($("#pricingMessage"), "收费和赠送金额必须为不低于 0 的数字。");
         return;
       }
-      appSettings.costFen = Math.round(cost * 100);
-      appSettings.welcomeFen = Math.round(welcome * 100);
-      saveSettings();
-      renderAdminPage();
-      setMessage($("#pricingMessage"), "收费标准已保存，用户端已同步更新。", "success");
+      try {
+        const result = await rpc("lovejoe_admin_set_pricing", {
+          p_token: adminToken,
+          p_cost_fen: Math.round(cost * 100),
+          p_welcome_fen: Math.round(welcome * 100)
+        });
+        if (!result.ok) {
+          setMessage($("#pricingMessage"), result.message || "保存失败。");
+          return;
+        }
+        await refreshAdminData();
+        setMessage($("#pricingMessage"), "收费标准已保存，所有设备已同步更新。", "success");
+      } catch (error) {
+        setMessage($("#pricingMessage"), `保存失败：${error.message}`);
+      }
     });
 
     function openRecharge(key) {
@@ -1356,26 +1689,28 @@
       $("#rechargeModal").classList.add("open");
     }
 
-    $("#rechargeConfirm").addEventListener("click", () => {
+    $("#rechargeConfirm").addEventListener("click", async () => {
       const amount = Number($("#rechargeAmount").value);
       const account = accounts[rechargeAccountKey];
       if (!account || !Number.isFinite(amount) || amount <= 0) {
         setMessage($("#rechargeMessage"), "请输入大于 0 的充值金额。");
         return;
       }
-      const amountFen = Math.round(amount * 100);
-      account.balanceFen += amountFen;
-      account.totalRechargeFen += amountFen;
-      account.ledger.unshift({
-        id: createId(),
-        type: "recharge",
-        amountFen,
-        note: "管理员充值",
-        at: new Date().toISOString()
-      });
-      saveAccounts();
-      closeModal("rechargeModal");
-      renderAdminPage();
+      try {
+        const result = await rpc("lovejoe_admin_recharge", {
+          p_token: adminToken,
+          p_username: account.username,
+          p_amount_fen: Math.round(amount * 100)
+        });
+        if (!result.ok) {
+          setMessage($("#rechargeMessage"), result.message || "充值失败。");
+          return;
+        }
+        closeModal("rechargeModal");
+        await refreshAdminData();
+      } catch (error) {
+        setMessage($("#rechargeMessage"), `充值失败：${error.message}`);
+      }
     });
 
     function openAmountEditor(key) {
@@ -1389,7 +1724,7 @@
       $("#amountModal").classList.add("open");
     }
 
-    $("#amountConfirm").addEventListener("click", () => {
+    $("#amountConfirm").addEventListener("click", async () => {
       const account = accounts[amountAccountKey];
       if (!account) return;
       const balance = Number($("#editBalance").value);
@@ -1400,27 +1735,26 @@
         return;
       }
 
-      const oldBalance = account.balanceFen;
       const balanceFen = Math.round(balance * 100);
       const rechargeFen = Math.round(recharge * 100);
       const spentFen = Math.round(spent * 100);
-      account.balanceFen = balanceFen;
-      account.totalRechargeFen = rechargeFen;
-      account.totalSpentFen = spentFen;
-
-      if (oldBalance !== balanceFen) {
-        const difference = balanceFen - oldBalance;
-        account.ledger.unshift({
-          id: createId(),
-          type: "adjustment",
-          amountFen: difference,
-          note: "管理员修改金额数据",
-          at: new Date().toISOString()
+      try {
+        const result = await rpc("lovejoe_admin_update_amounts", {
+          p_token: adminToken,
+          p_username: account.username,
+          p_balance_fen: balanceFen,
+          p_recharge_fen: rechargeFen,
+          p_spent_fen: spentFen
         });
+        if (!result.ok) {
+          setMessage($("#amountMessage"), result.message || "保存失败。");
+          return;
+        }
+        closeModal("amountModal");
+        await refreshAdminData();
+      } catch (error) {
+        setMessage($("#amountMessage"), `保存失败：${error.message}`);
       }
-      saveAccounts();
-      closeModal("amountModal");
-      renderAdminPage();
     });
 
     function openReset(key) {
@@ -1446,12 +1780,85 @@
         setMessage($("#resetMessage"), "两次输入的新密码不一致。");
         return;
       }
-      account.salt = createSalt();
-      account.passwordHash = await hashPassword(password, account.salt);
-      saveAccounts();
-      closeModal("resetModal");
-      renderAdminPage();
+      try {
+        const result = await rpc("lovejoe_admin_reset_password", {
+          p_token: adminToken,
+          p_username: account.username,
+          p_new_password: password
+        });
+        if (!result.ok) {
+          setMessage($("#resetMessage"), result.message || "重置失败。");
+          return;
+        }
+        closeModal("resetModal");
+        await refreshAdminData();
+      } catch (error) {
+        setMessage($("#resetMessage"), `重置失败：${error.message}`);
+      }
     });
+
+    async function unbindDevice(key) {
+      const account = accounts[key];
+      if (!account || !confirm(`确认解除账号“${account.username}”的设备绑定吗？`)) return;
+      try {
+        const result = await rpc("lovejoe_admin_unbind_device", {
+          p_token: adminToken,
+          p_username: account.username
+        });
+        if (!result.ok) {
+          alert(result.message || "解除绑定失败。");
+          return;
+        }
+        await refreshAdminData();
+      } catch (error) {
+        alert(`解除绑定失败：${error.message}`);
+      }
+    }
+
+    async function toggleLevel2(key) {
+      const account = accounts[key];
+      if (!account) return;
+      const nextEnabled = !account.level2Enabled;
+      const action = nextEnabled ? "开通" : "冻结";
+      if (!confirm(`确认${action}账号“${account.username}”的二级权限吗？`)) return;
+      try {
+        const result = await rpc("lovejoe_admin_set_level2", {
+          p_token: adminToken,
+          p_username: account.username,
+          p_enabled: nextEnabled
+        });
+        if (!result.ok) {
+          alert(result.message || `${action}失败。`);
+          return;
+        }
+        await refreshAdminData();
+      } catch (error) {
+        alert(`${action}失败：${error.message}`);
+      }
+    }
+
+    async function deleteAccount(key) {
+      const account = accounts[key];
+      if (!account) return;
+      if (account.username === adminUsername) {
+        alert("不能删除当前管理员正在使用的账号。");
+        return;
+      }
+      if (!confirm(`确认永久删除账号“${account.username}”及其全部流水吗？此操作不可恢复。`)) return;
+      try {
+        const result = await rpc("lovejoe_admin_delete_account", {
+          p_token: adminToken,
+          p_username: account.username
+        });
+        if (!result.ok) {
+          alert(result.message || "删除账号失败。");
+          return;
+        }
+        await refreshAdminData();
+      } catch (error) {
+        alert(`删除账号失败：${error.message}`);
+      }
+    }
 
     $("#exportButton").addEventListener("click", () => {
       const rows = [
@@ -1478,11 +1885,48 @@
       URL.revokeObjectURL(url);
     });
 
-    if (currentAccountKey && accounts[currentAccountKey]) {
-      showPage("user");
-    } else {
+    async function initializeApp() {
+      currentDeviceHash = await getDeviceHash();
+      localStorage.setItem(DEVICE_HASH_KEY, currentDeviceHash);
+      syncAndroidState();
+
+      if (adminToken) {
+        try {
+          const result = await rpc("lovejoe_admin_list", { p_token: adminToken });
+          if (result.ok) {
+            applyAdminData(result);
+            adminMode = true;
+            $("#settingCost").value = (appSettings.costFen / 100).toFixed(2);
+            $("#settingWelcome").value = (appSettings.welcomeFen / 100).toFixed(2);
+            showPage("admin");
+            return;
+          }
+        } catch {}
+        adminToken = "";
+        localStorage.removeItem(ADMIN_TOKEN_KEY);
+      }
+
+      if (serverToken) {
+        try {
+          const result = await rpc("lovejoe_me", { p_token: serverToken });
+          if (result.ok && applyServerSession(result)) {
+            showPage("user");
+            return;
+          }
+        } catch {}
+      }
+
+      serverToken = "";
+      currentAccountKey = null;
+      permissionLevel = 1;
+      localStorage.removeItem(SERVER_TOKEN_KEY);
+      localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(PERMISSION_LEVEL_KEY);
+      syncAndroidState();
       showPage("auth");
     }
+
+    initializeApp();
   </script>
 </body>
 </html>
