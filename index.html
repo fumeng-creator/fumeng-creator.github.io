@@ -782,7 +782,7 @@
       <section class="stats">
         <article class="stat"><span>账号总数</span><strong id="adminUserCount">0</strong><small>已注册账号</small></article>
         <article class="stat"><span>账号总余额</span><strong id="adminTotalBalance">¥0.00</strong><small>全部账号余额合计</small></article>
-        <article class="stat"><span>累计总充值</span><strong id="adminTotalRecharge">¥0.00</strong><small>含赠送金额</small></article>
+        <article class="stat"><span>累计总充值</span><strong id="adminTotalRecharge">¥0.00</strong><small>仅管理员充值</small></article>
         <article class="stat"><span>累计总消费</span><strong id="adminTotalSpent">¥0.00</strong><small>全部模拟使用</small></article>
       </section>
 
@@ -930,10 +930,6 @@
       <div class="field">
         <label for="editBalance">剩余余额（元）</label>
         <div class="input-wrap"><input id="editBalance" type="number" min="0" step="0.01" placeholder="0.00"></div>
-      </div>
-      <div class="field">
-        <label for="editRecharge">累计充值（元）</label>
-        <div class="input-wrap"><input id="editRecharge" type="number" min="0" step="0.01" placeholder="0.00"></div>
       </div>
       <div class="field">
         <label for="editSpent">累计消费（元）</label>
@@ -1718,7 +1714,6 @@
       const account = accounts[key];
       $("#amountTarget").textContent = `直接修改账号“${account.username}”的金额数据。`;
       $("#editBalance").value = (account.balanceFen / 100).toFixed(2);
-      $("#editRecharge").value = (account.totalRechargeFen / 100).toFixed(2);
       $("#editSpent").value = (account.totalSpentFen / 100).toFixed(2);
       setMessage($("#amountMessage"));
       $("#amountModal").classList.add("open");
@@ -1728,22 +1723,20 @@
       const account = accounts[amountAccountKey];
       if (!account) return;
       const balance = Number($("#editBalance").value);
-      const recharge = Number($("#editRecharge").value);
       const spent = Number($("#editSpent").value);
-      if (![balance, recharge, spent].every((value) => Number.isFinite(value) && value >= 0)) {
+      if (![balance, spent].every((value) => Number.isFinite(value) && value >= 0)) {
         setMessage($("#amountMessage"), "金额必须为不低于 0 的数字。");
         return;
       }
 
       const balanceFen = Math.round(balance * 100);
-      const rechargeFen = Math.round(recharge * 100);
       const spentFen = Math.round(spent * 100);
       try {
         const result = await rpc("lovejoe_admin_update_amounts", {
           p_token: adminToken,
           p_username: account.username,
           p_balance_fen: balanceFen,
-          p_recharge_fen: rechargeFen,
+          p_recharge_fen: account.totalRechargeFen,
           p_spent_fen: spentFen
         });
         if (!result.ok) {
