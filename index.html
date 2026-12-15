@@ -471,6 +471,78 @@
       font-weight: 700;
     }
 
+    .neutral-button.danger {
+      color: var(--red);
+      border-color: #efcaca;
+      background: #fff8f8;
+    }
+
+    .admin-head-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: .5;
+    }
+
+    .batch-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 0 0 14px;
+      padding: 12px 14px;
+      border: 1px solid #cce5da;
+      border-radius: 12px;
+      background: #f3faf7;
+    }
+
+    .batch-select {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .batch-select input,
+    .selection-checkbox {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--green);
+    }
+
+    .batch-count {
+      color: var(--green-dark);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .batch-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .checkbox-cell {
+      width: 46px;
+      text-align: center;
+    }
+
+    .batch-preview {
+      margin: 12px 0 0 !important;
+      padding: 12px 14px;
+      border-radius: 11px;
+      color: var(--ink) !important;
+      background: #f3faf7;
+      font-weight: 700;
+    }
+
     .table-wrap {
       width: 100%;
       overflow-x: auto;
@@ -510,6 +582,11 @@
       background: var(--mint);
       font-size: 12px;
       font-weight: 700;
+    }
+
+    .small-button.danger {
+      color: var(--red);
+      background: #fff0f0;
     }
 
     .admin-note {
@@ -820,15 +897,32 @@
             <p class="eyebrow">账号管理</p>
             <h2>全部账号与余额</h2>
           </div>
-          <button class="neutral-button" id="exportButton" type="button">导出统计表</button>
+          <div class="admin-head-actions">
+            <button class="neutral-button" id="enterBatchRecharge" type="button">批量充值</button>
+            <button class="neutral-button danger" id="enterBatchClear" type="button">余额清零</button>
+            <button class="neutral-button" id="exportButton" type="button">导出统计表</button>
+          </div>
         </div>
         <div class="admin-toolbar">
-          <input id="adminSearch" placeholder="搜索账号">
+          <input id="adminSearch" placeholder="搜索账号，多个账号用中文或英文分号隔开，例如：lucky；chen;123">
+        </div>
+        <div class="batch-bar" id="batchBar" hidden>
+          <label class="batch-select">
+            <input id="batchSelectCurrent" type="checkbox">
+            <span>全选当前搜索结果</span>
+          </label>
+          <span class="batch-count" id="batchSelectedCount">已选择 0 个账号</span>
+          <div class="batch-actions">
+            <button class="small-button" id="batchRechargeAction" type="button" disabled>批量充值</button>
+            <button class="small-button danger" id="batchClearAction" type="button" disabled>余额清零</button>
+            <button class="neutral-button" id="batchExit" type="button">退出批量</button>
+          </div>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
+                <th class="checkbox-cell" id="selectionHeader" hidden>选择</th>
                 <th>账号</th>
                 <th>剩余余额</th>
                 <th>剩余次数</th>
@@ -918,6 +1012,36 @@
       <div class="modal-actions">
         <button class="cancel" type="button" data-close-modal="rechargeModal">取消</button>
         <button class="confirm" id="rechargeConfirm" type="button">确认充值</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-wrap" id="batchRechargeModal">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="batchRechargeTitle">
+      <h3 id="batchRechargeTitle">批量充值</h3>
+      <p id="batchRechargeTarget"></p>
+      <div class="message" id="batchRechargeMessage" role="status"></div>
+      <div class="field">
+        <label for="batchRechargeAmount">每个账号充值金额（元）</label>
+        <div class="input-wrap"><input id="batchRechargeAmount" type="number" min="0.01" step="0.01" placeholder="例如 10.00"></div>
+      </div>
+      <p class="batch-preview" id="batchRechargePreview">请输入充值金额</p>
+      <div class="modal-actions">
+        <button class="cancel" type="button" data-close-modal="batchRechargeModal">取消</button>
+        <button class="confirm" id="batchRechargeConfirm" type="button">确认批量充值</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-wrap" id="batchClearModal">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="batchClearTitle">
+      <h3 id="batchClearTitle">批量余额清零</h3>
+      <p id="batchClearTarget"></p>
+      <div class="message" id="batchClearMessage" role="status"></div>
+      <p class="batch-preview" id="batchClearPreview">此操作只清空剩余余额，不修改累计充值和累计消费。</p>
+      <div class="modal-actions">
+        <button class="cancel" type="button" data-close-modal="batchClearModal">取消</button>
+        <button class="confirm" id="batchClearConfirm" type="button">确认余额清零</button>
       </div>
     </section>
   </div>
@@ -1014,6 +1138,8 @@
     let amountAccountKey = null;
     let resetAccountKey = null;
     let adminMode = false;
+    let batchMode = false;
+    const selectedAccounts = new Set();
 
     const $ = (selector) => document.querySelector(selector);
     const authPage = $("#authPage");
@@ -1511,6 +1637,9 @@
         const key = accountKey(account.username);
         accounts[key] = { ...account, salt: "", passwordHash: "server" };
       });
+      Array.from(selectedAccounts).forEach((key) => {
+        if (!accounts[key]) selectedAccounts.delete(key);
+      });
       appSettings = {
         costFen: Number(result.settings?.costFen ?? appSettings.costFen),
         welcomeFen: Number(result.settings?.welcomeFen ?? appSettings.welcomeFen)
@@ -1529,11 +1658,65 @@
       renderAdminPage();
     }
 
+    function parsedSearchTerms() {
+      const seen = new Set();
+      return String($("#adminSearch")?.value || "")
+        .split(/[;；]/)
+        .map((term) => term.trim().toLocaleLowerCase("zh-CN"))
+        .filter((term) => {
+          if (!term || seen.has(term)) return false;
+          seen.add(term);
+          return true;
+        });
+    }
+
     function filteredAccounts() {
-      const query = $("#adminSearch")?.value.trim().toLocaleLowerCase("zh-CN") || "";
-      return Object.entries(accounts).filter(([, account]) =>
-        !query || account.username.toLocaleLowerCase("zh-CN").includes(query)
-      );
+      const terms = parsedSearchTerms();
+      return Object.entries(accounts).filter(([, account]) => {
+        if (!terms.length) return true;
+        const username = account.username.toLocaleLowerCase("zh-CN");
+        return terms.some((term) => username.includes(term));
+      });
+    }
+
+    function selectedUsernames() {
+      return Array.from(selectedAccounts)
+        .map((key) => accounts[key]?.username)
+        .filter(Boolean);
+    }
+
+    function updateBatchSelectionUi(entries = filteredAccounts()) {
+      const bar = $("#batchBar");
+      const header = $("#selectionHeader");
+      if (bar) bar.hidden = !batchMode;
+      if (header) header.hidden = !batchMode;
+
+      const count = selectedAccounts.size;
+      const countText = $("#batchSelectedCount");
+      if (countText) countText.textContent = `已选择 ${count} 个账号`;
+
+      const selectCurrent = $("#batchSelectCurrent");
+      if (selectCurrent) {
+        const selectedInView = entries.filter(([key]) => selectedAccounts.has(key)).length;
+        selectCurrent.checked = entries.length > 0 && selectedInView === entries.length;
+        selectCurrent.indeterminate = selectedInView > 0 && selectedInView < entries.length;
+      }
+
+      const rechargeButton = $("#batchRechargeAction");
+      const clearButton = $("#batchClearAction");
+      if (rechargeButton) rechargeButton.disabled = count === 0;
+      if (clearButton) clearButton.disabled = count === 0;
+    }
+
+    function enterBatchMode() {
+      batchMode = true;
+      renderAdminPage();
+    }
+
+    function exitBatchMode() {
+      batchMode = false;
+      selectedAccounts.clear();
+      renderAdminPage();
     }
 
     function renderAdminPage() {
@@ -1561,8 +1744,9 @@
 
       const entries = filteredAccounts();
       const tbody = $("#adminTable");
+      updateBatchSelectionUi(entries);
       if (!entries.length) {
-        tbody.innerHTML = '<tr><td colspan="11" class="empty">暂无账号</td></tr>';
+        tbody.innerHTML = `<tr><td colspan="${batchMode ? 12 : 11}" class="empty">暂无账号</td></tr>`;
         return;
       }
 
@@ -1570,6 +1754,10 @@
         .sort((a, b) => new Date(b[1].createdAt) - new Date(a[1].createdAt))
         .map(([key, account]) => `
           <tr>
+            <td class="checkbox-cell" ${batchMode ? "" : "hidden"}>
+              <input class="selection-checkbox" type="checkbox" data-select="${escapeHtml(key)}"
+                aria-label="选择账号 ${escapeHtml(account.username)}" ${selectedAccounts.has(key) ? "checked" : ""}>
+            </td>
             <td><strong>${escapeHtml(account.username)}</strong></td>
             <td>${money(account.balanceFen)}</td>
             <td>${remainingText(account.balanceFen)}</td>
@@ -1614,6 +1802,15 @@
       tbody.querySelectorAll("[data-delete]").forEach((button) => {
         button.addEventListener("click", () => deleteAccount(button.dataset.delete));
       });
+      tbody.querySelectorAll("[data-select]").forEach((checkbox) => {
+        checkbox.addEventListener("change", () => {
+          const key = checkbox.dataset.select;
+          if (checkbox.checked) selectedAccounts.add(key);
+          else selectedAccounts.delete(key);
+          updateBatchSelectionUi(entries);
+        });
+      });
+      updateBatchSelectionUi(entries);
     }
 
     function renderAdminLedger() {
@@ -1651,6 +1848,136 @@
     }
 
     $("#adminSearch").addEventListener("input", renderAdminPage);
+    $("#enterBatchRecharge").addEventListener("click", enterBatchMode);
+    $("#enterBatchClear").addEventListener("click", enterBatchMode);
+    $("#batchExit").addEventListener("click", exitBatchMode);
+    $("#batchSelectCurrent").addEventListener("change", () => {
+      const entries = filteredAccounts();
+      entries.forEach(([key]) => {
+        if ($("#batchSelectCurrent").checked) selectedAccounts.add(key);
+        else selectedAccounts.delete(key);
+      });
+      renderAdminPage();
+    });
+
+    function updateBatchRechargePreview() {
+      const count = selectedUsernames().length;
+      const amount = Number($("#batchRechargeAmount").value);
+      if (!count || !Number.isFinite(amount) || amount <= 0) {
+        $("#batchRechargePreview").textContent = "请输入充值金额";
+        return;
+      }
+      const amountFen = Math.round(amount * 100);
+      $("#batchRechargePreview").textContent =
+        `${count} 个账号 × ${money(amountFen)} = 总计 ${money(amountFen * count)}`;
+    }
+
+    function openBatchRecharge() {
+      const usernames = selectedUsernames();
+      if (!usernames.length) {
+        alert("请先勾选要充值的账号。");
+        return;
+      }
+      $("#batchRechargeTarget").textContent =
+        `已选择 ${usernames.length} 个账号，将给每个账号充值相同金额。`;
+      $("#batchRechargeAmount").value = "";
+      setMessage($("#batchRechargeMessage"));
+      updateBatchRechargePreview();
+      $("#batchRechargeModal").classList.add("open");
+      setTimeout(() => $("#batchRechargeAmount").focus(), 20);
+    }
+
+    $("#batchRechargeAction").addEventListener("click", openBatchRecharge);
+    $("#batchRechargeAmount").addEventListener("input", updateBatchRechargePreview);
+    $("#batchRechargeConfirm").addEventListener("click", async () => {
+      const usernames = selectedUsernames();
+      const amount = Number($("#batchRechargeAmount").value);
+      if (!usernames.length) {
+        setMessage($("#batchRechargeMessage"), "请先勾选账号。");
+        return;
+      }
+      if (!Number.isFinite(amount) || amount <= 0) {
+        setMessage($("#batchRechargeMessage"), "请输入大于 0 的充值金额。");
+        return;
+      }
+      const button = $("#batchRechargeConfirm");
+      button.disabled = true;
+      try {
+        const result = await rpc("lovejoe_admin_batch_recharge", {
+          p_token: adminToken,
+          p_usernames: usernames,
+          p_amount_fen: Math.round(amount * 100)
+        });
+        if (!result.ok) {
+          setMessage($("#batchRechargeMessage"), result.message || "批量充值失败。");
+          return;
+        }
+        closeModal("batchRechargeModal");
+        batchMode = false;
+        selectedAccounts.clear();
+        await refreshAdminData();
+        const skipped = Number(result.skippedCount || 0);
+        alert(`批量充值完成：成功 ${result.updatedCount || 0} 个账号，共充值 ${money(result.totalAmountFen || 0)}。`
+          + (skipped ? `\n跳过 ${skipped} 个账号。` : ""));
+      } catch (error) {
+        setMessage($("#batchRechargeMessage"), `批量充值失败：${error.message}`);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    function eligibleBatchClearUsernames() {
+      return selectedUsernames().filter((username) => username !== adminUsername);
+    }
+
+    function openBatchClear() {
+      const selected = selectedUsernames();
+      const eligible = selected.filter((username) => username !== adminUsername);
+      if (!selected.length) {
+        alert("请先勾选要清零余额的账号。");
+        return;
+      }
+      const skipped = selected.length - eligible.length;
+      $("#batchClearTarget").textContent =
+        `将清空 ${eligible.length} 个账号的全部剩余余额。`
+        + (skipped ? "当前管理员账号已自动排除。" : "");
+      $("#batchClearPreview").textContent =
+        "此操作只清空剩余余额，不修改累计充值和累计消费，操作后不可撤销。";
+      setMessage($("#batchClearMessage"));
+      $("#batchClearModal").classList.add("open");
+    }
+
+    $("#batchClearAction").addEventListener("click", openBatchClear);
+    $("#batchClearConfirm").addEventListener("click", async () => {
+      const usernames = eligibleBatchClearUsernames();
+      if (!usernames.length) {
+        setMessage($("#batchClearMessage"), "没有可清零的账号，当前管理员账号不能清零。");
+        return;
+      }
+      const button = $("#batchClearConfirm");
+      button.disabled = true;
+      try {
+        const result = await rpc("lovejoe_admin_batch_clear_balance", {
+          p_token: adminToken,
+          p_usernames: usernames
+        });
+        if (!result.ok) {
+          setMessage($("#batchClearMessage"), result.message || "批量清零失败。");
+          return;
+        }
+        closeModal("batchClearModal");
+        batchMode = false;
+        selectedAccounts.clear();
+        await refreshAdminData();
+        const skipped = Number(result.skippedCount || 0);
+        alert(`余额清零完成：处理 ${result.updatedCount || 0} 个账号。`
+          + (skipped ? `\n跳过 ${skipped} 个账号。` : ""));
+      } catch (error) {
+        setMessage($("#batchClearMessage"), `批量清零失败：${error.message}`);
+      } finally {
+        button.disabled = false;
+      }
+    });
 
     $("#savePricing").addEventListener("click", async () => {
       const cost = Number($("#settingCost").value);
