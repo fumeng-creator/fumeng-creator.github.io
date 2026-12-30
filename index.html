@@ -232,6 +232,93 @@
 
     .submit-button:hover { background: #076b53; }
 
+    .quick-recharge-button {
+      margin-top: 10px;
+      border: 0;
+      border-radius: 9px;
+      padding: 8px 12px;
+      color: #fff;
+      background: var(--green);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .quick-recharge-button:hover { background: #076b53; }
+
+    .quick-tier-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .quick-tier-button {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px 10px;
+      color: var(--ink);
+      background: #f9fbfa;
+      text-align: center;
+      transition: border-color .2s, transform .2s, box-shadow .2s;
+    }
+
+    .quick-tier-button:hover {
+      border-color: #59b699;
+      box-shadow: 0 10px 24px rgba(8, 127, 97, .1);
+      transform: translateY(-1px);
+    }
+
+    .quick-tier-button strong,
+    .quick-tier-button span {
+      display: block;
+    }
+
+    .quick-tier-button strong {
+      font-size: 22px;
+      color: var(--green-dark);
+    }
+
+    .quick-tier-button span {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .quick-order-panel {
+      text-align: center;
+    }
+
+    .quick-order-panel[hidden] { display: none; }
+
+    .quick-order-price {
+      margin: 6px 0 2px !important;
+      color: var(--green-dark) !important;
+      font-size: 28px;
+      font-weight: 900;
+    }
+
+    .quick-order-credit {
+      margin: 0 0 14px !important;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .quick-qr {
+      display: block;
+      width: min(260px, 100%);
+      margin: 0 auto 12px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+    }
+
+    .quick-order-tip {
+      margin: 0 0 12px !important;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.7;
+    }
+
     .message {
       display: none;
       margin: 14px 0;
@@ -677,6 +764,7 @@
       .stats { grid-template-columns: 1fr; }
       .route-card { align-items: flex-start; flex-direction: column; }
       .route-art { flex-basis: 120px; width: 150px; }
+      .quick-tier-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -772,6 +860,7 @@
           <span>当前余额</span>
           <strong id="userBalance">¥0.00</strong>
           <small>剩余可用资金</small>
+          <button class="quick-recharge-button" id="openQuickRecharge" type="button">快速充值</button>
         </article>
         <article class="stat">
           <span>剩余次数</span>
@@ -1000,6 +1089,43 @@
     </section>
   </div>
 
+  <div class="modal-wrap" id="quickRechargeModal">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="quickRechargeTitle">
+      <h3 id="quickRechargeTitle">快速充值</h3>
+      <p>选择充值档位，系统会生成唯一付款金额。付款成功后余额自动到账。</p>
+      <div class="message" id="quickRechargeMessage" role="status"></div>
+      <div id="quickTierStep">
+        <div class="quick-tier-grid">
+          <button class="quick-tier-button" type="button" data-quick-tier="10">
+            <strong>¥0.10</strong>
+            <span>测试档<br>到账 ¥0.20</span>
+          </button>
+          <button class="quick-tier-button" type="button" data-quick-tier="500">
+            <strong>¥5.00</strong>
+            <span>充 5 送 5<br>到账 ¥10.00</span>
+          </button>
+          <button class="quick-tier-button" type="button" data-quick-tier="1000">
+            <strong>¥10.00</strong>
+            <span>充 10 送 10<br>到账 ¥20.00</span>
+          </button>
+        </div>
+        <div class="modal-actions">
+          <button class="cancel" type="button" data-close-modal="quickRechargeModal">关闭</button>
+        </div>
+      </div>
+      <div class="quick-order-panel" id="quickOrderStep" hidden>
+        <p class="quick-order-price" id="quickOrderPayAmount">¥0.00</p>
+        <p class="quick-order-credit" id="quickOrderCredit">支付后到账 ¥0.00</p>
+        <img class="quick-qr" id="quickQrImage" src="pay/wx-qr.jpg" alt="微信收款二维码">
+        <p class="quick-order-tip" id="quickOrderExpiry">请使用微信扫码，并手动输入上方显示的准确金额。</p>
+        <div class="modal-actions">
+          <button class="cancel" id="quickOrderBack" type="button">返回选择档位</button>
+          <button class="confirm" type="button" data-close-modal="quickRechargeModal">关闭</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <div class="modal-wrap" id="rechargeModal">
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="rechargeTitle">
       <h3 id="rechargeTitle">管理员充值</h3>
@@ -1137,6 +1263,9 @@
     let rechargeAccountKey = null;
     let amountAccountKey = null;
     let resetAccountKey = null;
+    let quickOrderId = null;
+    let quickPollTimer = null;
+    let quickExpiresAt = 0;
     let adminMode = false;
     let batchMode = false;
     const selectedAccounts = new Set();
@@ -1450,6 +1579,9 @@
 
     function closeModal(id) {
       document.getElementById(id).classList.remove("open");
+      if (id === "quickRechargeModal") {
+        stopQuickOrderPolling();
+      }
     }
 
     document.querySelectorAll("[data-close-modal]").forEach((button) => {
@@ -1458,9 +1590,116 @@
 
     document.querySelectorAll(".modal-wrap").forEach((modal) => {
       modal.addEventListener("click", (event) => {
-        if (event.target === modal) modal.classList.remove("open");
+        if (event.target === modal) closeModal(modal.id);
       });
     });
+
+    function stopQuickOrderPolling() {
+      if (quickPollTimer) {
+        clearInterval(quickPollTimer);
+        quickPollTimer = null;
+      }
+    }
+
+    function resetQuickRechargeView() {
+      stopQuickOrderPolling();
+      quickOrderId = null;
+      quickExpiresAt = 0;
+      $("#quickTierStep").hidden = false;
+      $("#quickOrderStep").hidden = true;
+      setMessage($("#quickRechargeMessage"));
+    }
+
+    function openQuickRechargeModal() {
+      if (!serverToken) {
+        setMessage(authMessage, "请先登录账号再进行充值。");
+        showPage("auth");
+        return;
+      }
+      resetQuickRechargeView();
+      $("#quickRechargeModal").classList.add("open");
+    }
+
+    function updateQuickOrderExpiry() {
+      const remaining = Math.max(0, Math.ceil((quickExpiresAt - Date.now()) / 1000));
+      const minutes = Math.floor(remaining / 60);
+      const seconds = String(remaining % 60).padStart(2, "0");
+      $("#quickOrderExpiry").textContent =
+        `请使用微信扫码，并手动输入上方显示的准确金额。订单剩余 ${minutes}:${seconds}`;
+      return remaining;
+    }
+
+    async function pollQuickOrder() {
+      if (!quickOrderId || !serverToken || !$("#quickRechargeModal").classList.contains("open")) {
+        stopQuickOrderPolling();
+        return;
+      }
+      if (updateQuickOrderExpiry() <= 0) {
+        stopQuickOrderPolling();
+        setMessage($("#quickRechargeMessage"), "订单已超时，请返回重新选择档位。");
+        return;
+      }
+      try {
+        const result = await rpc("lovejoe_quick_order_status", {
+          p_token: serverToken,
+          p_order_id: quickOrderId
+        });
+        if (!result.ok) {
+          setMessage($("#quickRechargeMessage"), result.message || "查询订单失败。");
+          return;
+        }
+        if (result.status === "paid") {
+          stopQuickOrderPolling();
+          const credited = Number(result.creditFen || 0);
+          setMessage($("#quickRechargeMessage"), `充值成功，已到账 ${money(credited)}。`, "success");
+          try {
+            const me = await rpc("lovejoe_me", { p_token: serverToken });
+            if (me.ok) applyServerSession(me);
+          } catch {}
+          showPage("user");
+          alert(`充值成功，已到账 ${money(credited)}。`);
+          closeModal("quickRechargeModal");
+          return;
+        }
+        if (result.status === "expired") {
+          stopQuickOrderPolling();
+          setMessage($("#quickRechargeMessage"), "订单已超时，请返回重新选择档位。");
+        }
+      } catch {}
+    }
+
+    async function createQuickOrder(tierFen) {
+      setMessage($("#quickRechargeMessage"));
+      try {
+        const result = await rpc("lovejoe_quick_order_create", {
+          p_token: serverToken,
+          p_tier_fen: tierFen
+        });
+        if (!result.ok) {
+          setMessage($("#quickRechargeMessage"), result.message || "创建充值订单失败。");
+          return;
+        }
+        quickOrderId = result.orderId;
+        quickExpiresAt = new Date(result.expiresAt).getTime();
+        $("#quickTierStep").hidden = true;
+        $("#quickOrderStep").hidden = false;
+        $("#quickOrderPayAmount").textContent = money(result.payAmountFen);
+        $("#quickOrderCredit").textContent =
+          `实际支付 ${money(result.payAmountFen)}，支付成功后到账 ${money(result.creditFen)}`;
+        updateQuickOrderExpiry();
+        stopQuickOrderPolling();
+        quickPollTimer = setInterval(pollQuickOrder, 2000);
+        pollQuickOrder();
+      } catch (error) {
+        setMessage($("#quickRechargeMessage"), `创建充值订单失败：${error.message}`);
+      }
+    }
+
+    $("#openQuickRecharge").addEventListener("click", openQuickRechargeModal);
+    document.querySelectorAll("[data-quick-tier]").forEach((button) => {
+      button.addEventListener("click", () => createQuickOrder(Number(button.dataset.quickTier)));
+    });
+    $("#quickOrderBack").addEventListener("click", resetQuickRechargeView);
 
     $("#logoutButton").addEventListener("click", async () => {
       const token = serverToken;
@@ -1824,6 +2063,7 @@
         welcome: "新用户赠送",
         consume: "用户消费",
         recharge: "管理员充值",
+        quick_recharge: "微信快速充值",
         adjustment: "管理员调整",
         transfer_out: "用户转出",
         transfer_in: "用户转入"
